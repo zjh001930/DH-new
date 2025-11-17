@@ -1,0 +1,32 @@
+# -------------------- Dockerfile.backend --------------------
+
+# 阶段 1: 基础镜像
+FROM docker.m.daocloud.io/library/python:3.11-slim
+
+# 设置工作目录
+WORKDIR /app
+
+# 复制并安装依赖
+# 【修正】路径必须包含 "backend/"，因为 context 现在是根目录
+COPY backend/requirements.txt .
+
+# 使用国内镜像加速器，解决下载超时问题
+RUN pip install --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+
+# ⇓⇓⇓--- 新增：复制 RAG 数据文件 ---⇓⇓⇓
+# 将项目根目录的 "knowledge" 文件夹复制到容器的根目录 "/knowledge"
+# (ingest_data.py 脚本中的路径 ../knowledge/ 就能正确找到它)
+COPY knowledge/ /knowledge/
+# ⇑⇑⇑--- 结束新增 ---⇑⇑⇑
+
+# 【修正】路径必须包含 "backend/"，只复制后端代码到 /app
+COPY backend/ /app/
+
+# 暴露您的应用端口 (Flask/FastAPI 默认端口)
+EXPOSE 8000
+
+# 启动命令：假设您的主入口文件是 app.py
+# 使用 gunicorn 或 uWSGI 更适合生产环境，但这里用 python 简便启动
+CMD ["python", "app.py"]
+
+# -----------------------------------------------------------

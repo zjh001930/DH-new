@@ -1,0 +1,69 @@
+# services: (version: '3.8' 已移除)
+services:
+  # 后端服务 - 连接到总系统的数据库和服务
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.backend
+    container_name: ai_assistant_backend
+    env_file:
+      - .env.docker
+    ports:
+      - "${BACKEND_PORT:-18000}:8000"
+    environment:
+      # 使用总系统的数据库和服务地址
+      DATABASE_URL: ${DATABASE_URL:-postgresql://admin:admin123@poc-pg:5432/unified_db}
+      OLLAMA_API_URL: ${OLLAMA_API_URL:-http://poc-ollama:11434}
+      WEAVIATE_HOST: ${WEAVIATE_HOST:-poc-weaviate:8080}
+      LLM_MODEL_NAME: ${LLM_MODEL_NAME:-qwen2.5:3b-instruct}
+      EMBEDDING_MODEL_NAME: ${EMBEDDING_MODEL_NAME:-bge-m3}
+      INTENT_CONFIDENCE_THRESHOLD: ${INTENT_CONFIDENCE_THRESHOLD:-0.75}
+      IMAGE_STORAGE_PATH: ${IMAGE_STORAGE_PATH:-/app/data/images}
+      FLASK_ENV: ${FLASK_ENV:-production}
+      FLASK_DEBUG: ${FLASK_DEBUG:-0}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      PUBLIC_BACKEND_URL: "http://localhost:18000"
+    networks:
+      dhcf-poc-fixed_core-net:
+        aliases:
+          - backend
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data/images:/app/data/images
+    # 移除对本地服务的依赖，因为使用总系统的服务
+    depends_on: []
+    restart: unless-stopped
+
+  # 前端服务
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile.frontend
+      args:
+        - REACT_APP_BACKEND_URL=${REACT_APP_BACKEND_URL:-/api}
+    container_name: ai_assistant_frontend
+    env_file:
+      - .env.docker
+    ports:
+      - "${FRONTEND_PORT:-3300}:80"
+    environment:
+      REACT_APP_BACKEND_URL: ${REACT_APP_BACKEND_URL:-/api}
+    depends_on:
+      - backend
+    networks:
+      - dhcf-poc-fixed_core-net
+    restart: unless-stopped
+
+# 定义持久化存储卷（仅保留前端需要的）
+volumes:
+  postgres_data:
+    driver: local
+  ollama_models:
+    driver: local
+  weaviate_data:
+    driver: local
+
+networks:
+  dhcf-poc-fixed_core-net:
+    external: true
